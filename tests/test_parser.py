@@ -67,3 +67,22 @@ def test_health_endpoint():
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["ok"] is True
+
+
+def test_verify_rechecks_arithmetic_for_ai_extracted_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(backend, "DB_PATH", str(tmp_path / "verify.db"))
+    invoice = {
+        "vendor": "Example Supplier",
+        "invoice_number": "EX-101",
+        "invoice_date": "2026-12-31",
+        "due_date": None,
+        "subtotal": 10000.0,
+        "tax": 1800.0,
+        "total": 12000.0,
+        "line_items": [{"description": "Service", "quantity": 1, "unit_price": 10000, "amount": 10000}],
+        "raw_text": "synthetic test",
+        "flags": [],
+    }
+    result = backend.verify(invoice)
+    assert result["checks"]["arithmetic_check"] is False
+    assert any("Subtotal plus tax" in flag for flag in result["flags"])
