@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Civic Invoice Guard</title>
+<style>
+:root{--ink:#182230;--muted:#667085;--line:#e4e7ec;--blue:#2449a6;--bg:#f5f7fb;--green:#067647;--amber:#b54708;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 Inter,system-ui,sans-serif;color:var(--ink)}
+header{background:white;border-bottom:1px solid var(--line);padding:16px max(22px,calc((100vw - 1120px)/2));display:flex;justify-content:space-between;align-items:center}
+.brand{font-weight:750;font-size:17px;display:flex;gap:10px;align-items:center}.logo{background:var(--blue);color:white;border-radius:9px;padding:5px 11px}
+main{max-width:1120px;margin:34px auto;padding:0 22px}.eyebrow{font-size:12px;color:var(--blue);font-weight:750;letter-spacing:.12em;text-transform:uppercase}h1{font-size:30px;margin:6px 0}.sub{color:var(--muted);margin:0 0 25px}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:21px;box-shadow:0 1px 2px #10182808}h2{font-size:16px;margin:0 0 14px}
+.drop{border:1.5px dashed #98a2b3;border-radius:12px;padding:25px 14px;text-align:center;background:#fafbff;cursor:pointer}.drop b{display:block;margin:7px}.drop small,.hint{color:var(--muted)}input[type=file]{display:none}button{border:0;border-radius:9px;background:var(--blue);color:white;font-weight:650;padding:10px 14px;cursor:pointer}button:disabled{opacity:.55}.secondary{background:white;border:1px solid #d0d5dd;color:#344054}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.hint{font-size:12px;margin-top:12px}.file{font-size:13px;margin-top:9px;word-break:break-word}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px}.status{border-radius:20px;padding:6px 11px;font-size:12px;font-weight:700;background:#fff4e5;color:var(--amber)}.status.good{background:#ecfdf3;color:var(--green)}
+.notice{background:#fffaeb;border:1px solid #fedf89;color:#93370d;padding:12px;border-radius:10px;font-size:13px;margin:15px 0}.notice.good{background:#ecfdf3;border-color:#abefc6;color:#05603a}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}.field input{width:100%;border:1px solid #d0d5dd;border-radius:8px;padding:9px;font:inherit}
+.section{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.check{font-size:13px;padding:10px;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.empty{color:var(--muted);text-align:center;padding:38px 10px}footer{max-width:1120px;margin:20px auto;padding:0 22px 30px;color:var(--muted);font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}@media(max-width:520px){.fields,.checks{grid-template-columns:1fr}h1{font-size:25px}}
+</style></head><body>
+<header><div class="brand"><span class="logo">C</span>Civic Invoice Guard</div><button class="secondary" id="apiConfig">API settings</button></header>
+<main><div class="eyebrow">Accounts payable · Review workspace</div><h1>Invoice verification</h1><p class="sub">Extract invoice details, check inconsistencies and flag possible duplicates before a clerk records payment.</p>
+<div class="grid"><section class="panel"><h2>1. Upload an invoice</h2><label class="drop" for="file"><div style="font-size:25px">⇧</div><b>Choose invoice file</b><small>PDF or text · Maximum 12 MB</small></label><input id="file" type="file" accept=".pdf,.txt,.text"><div class="file" id="filename">No file selected</div><div class="actions"><button id="analyze">Analyze invoice</button><button class="secondary" id="demo">Load sample</button></div><p class="hint">Selectable-text PDFs and text files only. Scanned image-only PDFs need OCR, which is not enabled in this prototype.</p><div class="section"><h2>Review principles</h2><p class="hint">Extraction is not payment authorization. A clerk must compare every value with the source invoice. Totals and duplicate checks are deterministic.</p></div></section>
+<section class="panel" id="result"><div class="empty"><div style="font-size:32px">▤</div><b>Your invoice review will appear here</b><p>Upload a PDF or load the sample invoice to begin.</p></div></section></div></main>
+<footer>Prototype only. Do not upload real supplier, personal or confidential council documents.</footer>
+<script>
+let API=localStorage.getItem('cig_api')||'http://localhost:8000', selected=null;
+const $=id=>document.getElementById(id);
+$('apiConfig').onclick=()=>{const v=prompt('Backend API base URL',API);if(v!==null){API=v.replace(/\/$/,'');localStorage.setItem('cig_api',API)}};
+$('file').onchange=e=>{selected=e.target.files[0];$('filename').textContent=selected?.name||'No file selected'};
+$('demo').onclick=()=>{selected=new File([`Vendor: Northstar Office Supplies Ltd
+Invoice Number: NS-2026-041
+Invoice Date: 12/12/2026
+Due Date: 11/01/2027
+Paper cartons | 5 | 1200.00 | 6000.00
+Printer toner | 2 | 3500.00 | 7000.00
+Subtotal: 13000.00
+GST: 2340.00
+Grand Total: 15340.00`],'sample-invoice.txt',{type:'text/plain'});$('filename').textContent='sample-invoice.txt (synthetic sample)'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('analyze').onclick=async()=>{if(!selected){alert('Choose an invoice first.');return}let b=$('analyze');b.disabled=true;b.textContent='Analyzing…';try{let fd=new FormData();fd.append('file',selected);let r=await fetch(API+'/api/invoices/analyze',{method:'POST',body:fd}),j=await r.json();if(!r.ok)throw Error(j.detail||'Analysis failed');render(j)}catch(e){$('result').innerHTML='<div class="notice">Could not analyze: '+esc(e.message)+'. Check that the API is running and the API URL is correct.</div>'}finally{b.disabled=false;b.textContent='Analyze invoice'}};
+function field(label,key,val){return '<div class="field"><label>'+label+'</label><input id="'+key+'" value="'+esc(val??'')+'" placeholder="Not identified"></div>'}
+function render(j){let i=j.invoice,v=j.verification,good=!v.flags.length;$('result').innerHTML='<div class="head"><h2>2. Extracted invoice</h2><span class="status '+(good?'good':'')+'">'+esc(v.status)+'</span></div>'+(good?'<div class="notice good">Automated checks passed. Clerk approval is still required.</div>':'<div class="notice"><b>Human review required</b><ul>'+v.flags.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>')+'<div class="fields">'+field('Vendor','vendor',i.vendor)+field('Invoice number','invoice_number',i.invoice_number)+field('Invoice date','invoice_date',i.invoice_date)+field('Due date','due_date',i.due_date)+field('Subtotal','subtotal',i.subtotal)+field('Tax / GST','tax',i.tax)+field('Total','total',i.total)+'</div><div class="section"><h2>Line items</h2>'+(i.line_items.length?'<table><thead><tr><th>Description</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>'+i.line_items.map(x=>'<tr><td>'+esc(x.description)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.unit_price)+'</td><td>'+esc(x.amount)+'</td></tr>').join('')+'</tbody></table>':'<p class="hint">No line items confidently identified.</p>')+'</div><div class="section"><h2>Verification checks</h2><div class="checks">'+Object.entries(v.checks).map(([k,val])=>'<div class="check">'+(val?'✓ ':'! ')+esc(k.replaceAll('_',' '))+'</div>').join('')+'</div></div><div class="actions"><button id="save">Register for duplicate checks</button><button class="secondary" id="raw">View source text</button></div><p class="hint">'+esc(j.extraction_method)+'</p><pre id="source" hidden style="white-space:pre-wrap;background:#f8fafc;padding:12px;border-radius:8px;font-size:12px">'+esc(i.raw_text)+'</pre>';
+$('save').onclick=async()=>{let payload={vendor:$('vendor').value,invoice_number:$('invoice_number').value,invoice_date:$('invoice_date').value,due_date:$('due_date').value,total:Number($('total').value)||null,file_hash:j.file_hash};let r=await fetch(API+'/api/invoices/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),x=await r.json();alert(r.ok?x.message:(x.detail||'Could not register'))};
+$('raw').onclick=()=>{$('source').hidden=!$('source').hidden}}
+</script></body></html>
