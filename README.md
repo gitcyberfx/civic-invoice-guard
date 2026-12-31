@@ -37,7 +37,7 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
-Open `frontend/index.html` in a browser. The default API is `http://localhost:8000`. The UI's sample invoice button creates a synthetic text invoice for a quick demonstration.
+Open `frontend/index.html` in a browser. The default API is `http://localhost:8000`. The UI's sample invoice button creates a synthetic text invoice for a quick demonstration. The hosted deployment serves this same frontend at the API root, so no separate static-site deployment is required.
 
 ### API
 - `GET /health`
@@ -61,7 +61,7 @@ AI assistance was used to scaffold and review the implementation and documentati
 - Deploy with persistent encrypted storage and council-approved data-processing terms.
 
 ## Demo
-Local demo: start the API, open `frontend/index.html`, choose **Load sample**, then **Analyze invoice**. Add a hosted 3–5 minute recording after deployment.
+Live demo: https://civic-invoice-guard.onrender.com. Choose **Load sample**, then **Analyze invoice**. For local use, start the API, open `frontend/index.html`, choose **Load sample**, then **Analyze invoice**.
 
 ## Deployment notes
 A Render Blueprint is included in `render.yaml` for the FastAPI service. Connect this repository in Render using **New → Blueprint** and apply the blueprint. Publish `frontend/` as a static site (GitHub Pages, Netlify or Render Static Site), then open **API settings** in the page and enter the Render API URL. The included Render free-tier SQLite path is ephemeral; use persistent storage and a managed database before any real use.
