@@ -44,8 +44,8 @@ def parse_invoice(text):
     vendor = next((x for x in lines[:8] if len(x) > 2 and not re.search(r"invoice|bill to|tax invoice|date", x, re.I)), None)
     number = find(r"(?:invoice\s*(?:number|no\.?|#|id)|inv(?:oice)?\s*(?:no\.?|#))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/_-]{2,})")
     date = find(r"(?:invoice\s*date|date)\s*[:#-]?\s*((?:\d{1,2}[/-]){2}\d{2,4}|\d{4}-\d{2}-\d{2})")
-    total_raw = find(r"\b(?:grand\s*total|amount\s*due|total\s*due|invoice\s*total|total)\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
-    subtotal_raw = find(r"\bsubtotal\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
+    total_raw = find(r"(?<!sub )\b(?:grand\s*total|amount\s*due|total\s*due|invoice\s*total|total)\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
+    subtotal_raw = find(r"\bsub\s*total\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
     tax_raw = find(r"\b(?:tax|gst|vat)\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
     total = money(total_raw) if total_raw else None
     subtotal = money(subtotal_raw) if subtotal_raw else None
