@@ -1,0 +1,5 @@
+supplier - Riverbend Stationers
+invoice no: RB/26-77
+invoice date: 2026-12-03
+paper A4 | 10 | 280.00 | 2800.00
+Total: 2800.00
