@@ -1,0 +1,6 @@
+Vendor: Acme Facilities
+Invoice Date: 2026-12-08
+Cleaning supplies | 3 | 450.00 | 1350.00
+Subtotal: 1350.00
+Tax: 243.00
+Total: 1593.00
