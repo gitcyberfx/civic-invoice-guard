@@ -1,0 +1,7 @@
+Vendor: Metro Electrical Works
+Invoice Number: MEW-883
+Invoice Date: 10/12/2026
+Cable rolls | 4 | 2500.00 | 10000.00
+Subtotal: 10000.00
+GST: 1800.00
+Grand Total: 12000.00
