@@ -1,0 +1,6 @@
+Vendor: Europa Components
+Invoice Number: EC-2026-91
+Invoice Date: 03/04/26
+Subtotal: 1.250,00
+VAT: 237,50
+Total: 1.487,50
