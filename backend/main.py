@@ -1,6 +1,7 @@
 import os, re, json, sqlite3, hashlib
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import fitz
@@ -9,7 +10,7 @@ import httpx
 DB_PATH = os.getenv("DB_PATH", "invoices.db")
 MAX_BYTES = 12 * 1024 * 1024
 app = FastAPI(title="Civic Invoice Guard", version="1.0.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 def db():
     con = sqlite3.connect(DB_PATH)
@@ -47,8 +48,8 @@ def parse_invoice(text):
     number = pick(r"(?:invoice\s*(?:no\.?|number|#)\s*[:\-]?\s*)([A-Z0-9][A-Z0-9\-\/]+)")
     date = pick(r"(?:invoice\s*date|date)\s*[:\-]\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})")
     due = pick(r"(?:due\s*date|payment\s*due)\s*[:\-]\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})")
-    total_s = pick(r"(?:grand\s*total|total\s*due|invoice\s*total|\btotal\b)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
-    subtotal_s = pick(r"subtotal\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
+    total_s = pick(r"(?<!sub )(?:grand\s*total|total\s*due|invoice\s*total|\btotal\b)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
+    subtotal_s = pick(r"(?:sub\s*total|subtotal)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
     tax_s = pick(r"(?:tax|gst|vat)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
     items = []
     for line in lines:
@@ -57,13 +58,18 @@ def parse_invoice(text):
             qty, unit, amount = money(parts[-3]), money(parts[-2]), money(parts[-1])
             if qty is not None and unit is not None:
                 items.append({"description": parts[0], "quantity": qty, "unit_price": unit, "amount": amount})
-    total, subtotal, tax = money(total_s), money(subtotal_s), money(tax_s)
+    ambiguous_locale = any(value and re.search(r"\d{1,3}(?:\.\d{3})+,\d{2}", value) for value in (total_s, subtotal_s, tax_s))
+    total, subtotal, tax = (None, None, None) if ambiguous_locale else (money(total_s), money(subtotal_s), money(tax_s))
     flags = []
     if not vendor: flags.append("Vendor could not be identified.")
     if not number: flags.append("Invoice number is missing or unclear.")
     if not date: flags.append("Invoice date is missing or unclear.")
     if total is None: flags.append("Total amount could not be identified.")
     if not items: flags.append("Line items were not confidently extracted; check the original.")
+    if ambiguous_locale: flags.append("Ambiguous numeric locale; confirm thousands and decimal separators against the original.")
+    if date and re.fullmatch(r"\d{1,2}/\d{1,2}/\d{2,4}", date):
+        first, second = [int(part) for part in date.split("/")[:2]]
+        if first <= 12 and second <= 12: flags.append("Ambiguous date format; confirm day/month order against the original.")
     if subtotal is not None and tax is not None and total is not None and abs(subtotal + tax - total) > 0.02:
         flags.append("Subtotal plus tax does not equal the stated total.")
     return {"vendor": vendor, "invoice_number": number, "invoice_date": date, "due_date": due,
@@ -109,6 +115,14 @@ def verify(data):
         "checks": {"required_fields": bool(data.get("vendor") and data.get("invoice_number") and data.get("invoice_date") and data.get("total") is not None),
         "duplicate_check": not duplicate, "arithmetic_check": not any("does not equal" in f for f in flags),
         "line_items_present": bool(data.get("line_items"))}}
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    page = os.path.join(os.path.dirname(__file__), "..", "frontend", "index.html")
+    try:
+        with open(page, encoding="utf-8") as handle: return handle.read()
+    except OSError:
+        raise HTTPException(500, "Frontend page is unavailable.")
 
 @app.get("/health")
 def health(): return {"ok": True, "service": "Civic Invoice Guard"}
