@@ -13,10 +13,12 @@ All examples are synthetic. They are not representative council records and do n
 | 7. Ambiguous locale | `03/04/26`, `1.250,00` | Locale may be misread; must be reviewed | Confirm date convention and decimal separator |
 
 ## Automated checks
-- `pytest -q`: 9 passed locally.
-- `GET /health`: returned `{"ok":true,"service":"Civic Invoice Guard"}`.
+- Automated tests run through GitHub Actions on every push to `main`.
+- `GET /health`: returns `{"ok":true,"service":"Civic Invoice Guard"}`.
+- The integrated browser UI is served at `/` by the FastAPI app.
+- European-style amount strings such as `1.250,00` are flagged as ambiguous instead of silently accepted as valid amounts.
 - Synthetic sample: Northstar Office Supplies Ltd / NS-2026-041; two line items; total 15,340; arithmetic check passed.
 - Parser bug fixed: `subtotal` is no longer mistaken for the final `total`.
 
 ## Limits of this evidence
-The automated tests are unit/API tests, not a claim that seven real PDFs or scans were independently labelled and tested. No image OCR accuracy is claimed. A proper council pilot needs redacted representative invoices, a ground-truth set, field-level precision/recall, reviewer agreement and audit of false duplicate results.
+The automated tests are unit/API tests, not a claim that seven real PDFs or scans were independently labelled and tested. No image OCR accuracy is claimed. Image-only PDFs are explicitly rejected with a human-readable explanation. A proper council pilot needs redacted representative invoices, a ground-truth set, field-level precision/recall, reviewer agreement and audit of false duplicate results.
