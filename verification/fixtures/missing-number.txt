@@ -1,0 +1,8 @@
+BLUE SKY MAINTENANCE
+INVOICE
+Invoice Date: 2026-12-16
+Description Qty Amount
+Monthly maintenance 1 8000.00
+Subtotal: 8000.00
+GST: 1440.00
+Total: 9440.00
