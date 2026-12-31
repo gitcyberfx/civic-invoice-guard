@@ -1,6 +1,7 @@
-.venv/
 __pycache__/
-*.pyc
-*.db
-.env
+*.py[cod]
 .pytest_cache/
+.venv/
+venv/
+invoices.db
+*.sqlite3

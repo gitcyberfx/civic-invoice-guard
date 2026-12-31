@@ -1,7 +1,0 @@
-GREENFIELD CONSULTING
-Invoice Number: GFC-2026-77
-Invoice Date: 2026-12-18
-Consulting services for December
-Subtotal: 15000.00
-GST: 2700.00
-Amount Due: 17700.00

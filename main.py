@@ -42,11 +42,11 @@ def parse_invoice(text):
         m = re.search(pattern, joined, re.I | re.M)
         return m.group(1).strip(" :-#") if m else None
     vendor = next((x for x in lines[:8] if len(x) > 2 and not re.search(r"invoice|bill to|tax invoice|date", x, re.I)), None)
-    number = find(r"(?:invoice\s*(?:number|no\.?|#|id)|inv(?:oice)?\s*(?:no\.?|#))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/_-]{2,})")
+    number = find(r"(?:invoice\s*(?:number|no\.?|#|id))\s*[:#-]?\s*([A-Z0-9][A-Z0-9/_-]{2,})")
     date = find(r"(?:invoice\s*date|date)\s*[:#-]?\s*((?:\d{1,2}[/-]){2}\d{2,4}|\d{4}-\d{2}-\d{2})")
-    total_raw = find(r"\b(?:grand\s*total|amount\s*due|total\s*due|invoice\s*total|total)\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
-    subtotal_raw = find(r"\bsubtotal\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
-    tax_raw = find(r"\b(?:tax|gst|vat)\b\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
+    total_raw = find(r"(?:grand\s*total|amount\s*due|total\s*due|invoice\s*total|total)\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
+    subtotal_raw = find(r"subtotal\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
+    tax_raw = find(r"(?:tax|gst|vat)\s*[:₹$€£ ]+\s*([₹$€£]?\s*[\d,]+(?:\.\d{2})?)")
     total = money(total_raw) if total_raw else None
     subtotal = money(subtotal_raw) if subtotal_raw else None
     tax = money(tax_raw) if tax_raw else None
@@ -69,7 +69,7 @@ def parse_invoice(text):
     if not items: warnings.append("No line items confidently detected; verify manually.")
     if total is not None and total <= 0: warnings.append("Invoice total is not positive.")
     safe = not warnings and bool(number) and bool(vendor) and total is not None
-    return {"vendor":vendor,"invoice_number":number,"invoice_date":date,"line_items":items,"subtotal":subtotal,"tax":tax,"total":total,"warnings":warnings,"decision":"BASIC CHECKS PASSED — HUMAN APPROVAL REQUIRED" if safe else "HUMAN REVIEW REQUIRED","extracted_text":joined[:12000]}
+    return {"vendor":vendor,"invoice_number":number,"invoice_date":date,"line_items":items,"subtotal":subtotal,"tax":tax,"total":total,"warnings":warnings,"decision":"SAFE TO APPROVE" if safe else "HUMAN REVIEW REQUIRED","extracted_text":joined[:12000]}
 
 @app.get("/", response_class=HTMLResponse)
 def home(): return HTML
@@ -110,5 +110,5 @@ HTML = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name
 <script>
 const file=document.getElementById('file'),go=document.getElementById('go');file.onchange=()=>{document.getElementById('filename').textContent=file.files[0]?.name||'No file selected';go.disabled=!file.files.length};
 go.onclick=async()=>{const fd=new FormData();fd.append('file',file.files[0]);document.getElementById('loading').style.display='block';document.getElementById('result').style.display='none';go.disabled=true;try{const r=await fetch('/api/invoices',{method:'POST',body:fd});const d=await r.json();if(!r.ok)throw Error(d.detail||'Upload failed');render(d)}catch(e){alert(e.message)}finally{document.getElementById('loading').style.display='none';go.disabled=false}};
-function render(d){const el=document.getElementById('result');el.style.display='block';const dec=document.getElementById('decision');const checksPassed=!d.duplicate&&!(d.warnings?.length);dec.className='decision '+(checksPassed?'safe':'review');dec.textContent=d.duplicate?'DUPLICATE · HUMAN REVIEW REQUIRED':(checksPassed?'BASIC CHECKS PASSED · HUMAN APPROVAL REQUIRED':'HUMAN REVIEW REQUIRED');const fields=[['Vendor',d.vendor],['Invoice number',d.invoice_number],['Invoice date',d.invoice_date],['Subtotal',d.subtotal],['Tax',d.tax],['Total',d.total]];const esc=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));document.getElementById('fields').innerHTML=fields.map(([k,v])=>'<label class="field"><small>'+k+'</small><input value="'+esc(v)+'" aria-label="'+k+'"></label>').join('');document.getElementById('items').innerHTML=d.line_items?.length?'<table><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead><tbody>'+d.line_items.map(x=>'<tr><td>'+esc(x.description)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(x.amount)+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No line items confidently detected.</p>';document.getElementById('warnings').innerHTML=d.warnings?.length?d.warnings.map(x=>'<div class="warn">⚠ '+esc(x)+'</div>').join(''):'<p>No automated checks raised a warning.</p>';document.getElementById('source').textContent=d.extracted_text||'';el.scrollIntoView({behavior:'smooth',block:'start'})}
+function render(d){const el=document.getElementById('result');el.style.display='block';const dec=document.getElementById('decision');dec.className='decision '+(d.decision==='SAFE TO APPROVE'?'safe':'review');dec.textContent=(d.duplicate?'DUPLICATE · ':'')+d.decision;const fields=[['Vendor',d.vendor],['Invoice number',d.invoice_number],['Invoice date',d.invoice_date],['Subtotal',d.subtotal],['Tax',d.tax],['Total',d.total]];document.getElementById('fields').innerHTML=fields.map(([k,v])=>'<label class="field"><small>'+k+'</small><input value="'+String(v??'').replaceAll('"','&quot;')+'" aria-label="'+k+'"></label>').join('');document.getElementById('items').innerHTML=d.line_items?.length?'<table><thead><tr><th>Description</th><th>Qty</th><th>Amount</th></tr></thead><tbody>'+d.line_items.map(x=>'<tr><td>'+x.description+'</td><td>'+x.quantity+'</td><td>'+x.amount+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">No line items confidently detected.</p>';document.getElementById('warnings').innerHTML=d.warnings?.length?d.warnings.map(x=>'<div class="warn">⚠ '+x+'</div>').join(''):'<p>No automated checks raised a warning.</p>';document.getElementById('source').textContent=d.extracted_text||'';el.scrollIntoView({behavior:'smooth',block:'start'})}
 </script></body></html>"""

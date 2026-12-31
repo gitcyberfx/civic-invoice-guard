@@ -1,8 +1,0 @@
-METRO TECH SERVICES
-Invoice Number: MTS-881
-Invoice Date: 2026-12-17
-Description Qty Amount
-Network support 2 5000.00
-Subtotal: 10000.00
-Tax: 1800.00
-Total Due: 12500.00

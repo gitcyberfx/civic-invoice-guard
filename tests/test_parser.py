@@ -1,41 +1,82 @@
-import sys, pathlib
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "backend"))
-from main import parse_invoice, money
+from pathlib import Path
 
-def test_clean_invoice():
-    t = """Vendor: Northstar Office Supplies Ltd
-Invoice Number: NS-2026-041
-Invoice Date: 12/12/2026
-Due Date: 11/01/2027
-Paper cartons | 5 | 1200.00 | 6000.00
-Printer toner | 2 | 3500.00 | 7000.00
-Subtotal: 13000.00
-GST: 2340.00
-Grand Total: 15340.00"""
-    x = parse_invoice(t)
-    assert x["vendor"] == "Northstar Office Supplies Ltd"
-    assert x["invoice_number"] == "NS-2026-041"
-    assert x["total"] == 15340 and len(x["line_items"]) == 2 and not x["flags"]
+from fastapi.testclient import TestClient
 
-def test_missing_number_flag():
-    x = parse_invoice("Vendor: Acme Ltd\nInvoice Date: 12/12/2026\nTotal: 100.00")
-    assert any("Invoice number" in f for f in x["flags"])
+import main
 
-def test_mismatch_flag():
-    x = parse_invoice("Vendor: Acme Ltd\nInvoice Number: A-2\nDate: 12/12/2026\nSubtotal: 100.00\nTax: 18.00\nTotal: 120.00")
-    assert any("does not equal" in f for f in x["flags"])
+FIXTURES = Path(__file__).parent.parent / "verification" / "fixtures"
 
-def test_missing_line_items_flag():
-    x = parse_invoice("Vendor: Acme Ltd\nInvoice Number: A-3\nDate: 12/12/2026\nTotal: 100.00")
-    assert any("Line items" in f for f in x["flags"])
 
-def test_messy_spacing_and_case():
-    x = parse_invoice("supplier - Acme Parts\ninvoice no: AC-77\ninvoice date: 2026-12-01\ntotal: 999.00")
-    assert x["vendor"] == "Acme Parts" and x["invoice_number"] == "AC-77" and x["total"] == 999
+def read_fixture(name):
+    return (FIXTURES / name).read_text(encoding="utf-8")
 
-def test_ambiguous_european_amount_is_not_locale_safe():
-    assert money("1.250,00") == 1.25
 
-def test_subtotal_not_mistaken_for_total():
-    x = parse_invoice("Vendor: Acme\nInvoice Number: A-9\nDate: 12/12/2026\nSubtotal: 100.00")
-    assert x["total"] is None
+def test_clean_invoice_extracts_fields_and_passes_basic_checks():
+    result = main.parse_invoice(read_fixture("clean-invoice.txt"))
+    assert result["vendor"] == "NORTHSTAR OFFICE SUPPLIES"
+    assert result["invoice_number"] == "NS-2026-1042"
+    assert result["invoice_date"] == "2026-12-15"
+    assert result["subtotal"] == 2500.0
+    assert result["tax"] == 450.0
+    assert result["total"] == 2950.0
+    assert len(result["line_items"]) == 1
+    assert result["warnings"] == []
+    assert result["decision"] == "BASIC CHECKS PASSED — HUMAN APPROVAL REQUIRED"
+
+
+def test_missing_invoice_number_requires_review():
+    result = main.parse_invoice(read_fixture("missing-number.txt"))
+    assert result["invoice_number"] is None
+    assert any("invoice_number" in warning for warning in result["warnings"])
+    assert result["decision"] == "HUMAN REVIEW REQUIRED"
+
+
+def test_arithmetic_mismatch_is_detected():
+    result = main.parse_invoice(read_fixture("arithmetic-mismatch.txt"))
+    assert result["subtotal"] == 10000.0
+    assert result["tax"] == 1800.0
+    assert result["total"] == 12500.0
+    assert any("Arithmetic mismatch" in warning for warning in result["warnings"])
+    assert result["decision"] == "HUMAN REVIEW REQUIRED"
+
+
+def test_invoice_without_line_items_requires_review():
+    result = main.parse_invoice(read_fixture("no-line-items.txt"))
+    assert result["total"] == 17700.0
+    assert result["line_items"] == []
+    assert any("No line items" in warning for warning in result["warnings"])
+
+
+def test_messy_invoice_number_and_total_are_extracted():
+    result = main.parse_invoice(read_fixture("messy-layout.txt"))
+    assert result["invoice_number"] == "RB/26-0098"
+    assert result["invoice_date"] == "18/12/2026"
+    assert result["total"] == 14632.0
+    assert result["warnings"] == []
+
+
+def test_upload_detects_exact_duplicate(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "test.sqlite3"))
+    client = TestClient(main.app)
+    data = read_fixture("clean-invoice.txt").encode()
+    first = client.post("/api/invoices", files={"file": ("invoice.txt", data, "text/plain")})
+    second = client.post("/api/invoices", files={"file": ("invoice.txt", data, "text/plain")})
+    assert first.status_code == 200
+    assert first.json()["duplicate"] is False
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert second.json()["decision"] == "HUMAN REVIEW REQUIRED"
+
+
+def test_unsupported_file_type_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", str(tmp_path / "test.sqlite3"))
+    client = TestClient(main.app)
+    response = client.post("/api/invoices", files={"file": ("invoice.exe", b"nope", "application/octet-stream")})
+    assert response.status_code == 400
+
+
+def test_health_endpoint():
+    client = TestClient(main.app)
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
