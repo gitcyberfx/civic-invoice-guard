@@ -20,7 +20,7 @@ main{max-width:1120px;margin:34px auto;padding:0 22px}.eyebrow{font-size:12px;co
 <section class="panel" id="result"><div class="empty"><div style="font-size:32px">▤</div><b>Your invoice review will appear here</b><p>Upload a PDF or load the sample invoice to begin.</p></div></section></div></main>
 <footer>Prototype only. Do not upload real supplier, personal or confidential council documents.</footer>
 <script>
-let API=localStorage.getItem('cig_api')||'http://localhost:8000', selected=null;
+let API=localStorage.getItem('cig_api')||window.location.origin, selected=null;
 const $=id=>document.getElementById(id);
 $('apiConfig').onclick=()=>{const v=prompt('Backend API base URL',API);if(v!==null){API=v.replace(/\/$/,'');localStorage.setItem('cig_api',API)}};
 $('file').onchange=e=>{selected=e.target.files[0];$('filename').textContent=selected?.name||'No file selected'};
