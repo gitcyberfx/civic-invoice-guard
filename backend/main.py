@@ -103,6 +103,15 @@ INVOICE TEXT:
 
 def verify(data):
     flags = list(data["flags"])
+    # Re-run critical arithmetic checks independently of the extraction method.
+    subtotal, tax, total = data.get("subtotal"), data.get("tax"), data.get("total")
+    if subtotal is not None and tax is not None and total is not None:
+        try:
+            if abs(float(subtotal) + float(tax) - float(total)) > 0.02:
+                message = "Subtotal plus tax does not equal the stated total."
+                if message not in flags: flags.append(message)
+        except (TypeError, ValueError):
+            flags.append("Amounts could not be validated; confirm them against the original.")
     con = db()
     duplicate = False
     if data.get("vendor") and data.get("invoice_number"):
@@ -129,7 +138,8 @@ def health(): return {"ok": True, "service": "Civic Invoice Guard"}
 
 @app.post("/api/invoices/analyze")
 async def analyze(file: UploadFile = File(...)):
-    name, raw = file.filename or "invoice.pdf", await file.read()
+    name = file.filename or "invoice.pdf"
+    raw = await file.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES: raise HTTPException(413, "File exceeds 12 MB.")
     if not raw: raise HTTPException(400, "The uploaded file is empty.")
     text = extract_text(name, raw)
