@@ -1,0 +1,9 @@
+Vendor: Northstar Office Supplies Ltd
+Invoice Number: NS-2026-041
+Invoice Date: 12/12/2026
+Due Date: 11/01/2027
+Paper cartons | 5 | 1200.00 | 6000.00
+Printer toner | 2 | 3500.00 | 7000.00
+Subtotal: 13000.00
+GST: 2340.00
+Grand Total: 15340.00
