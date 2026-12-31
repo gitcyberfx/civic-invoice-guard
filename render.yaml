@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: civic-invoice-guard-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DB_PATH
+        value: /tmp/invoices.db
