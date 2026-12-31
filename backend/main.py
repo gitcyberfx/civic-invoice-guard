@@ -48,9 +48,9 @@ def parse_invoice(text):
     number = pick(r"(?:invoice\s*(?:no\.?|number|#)\s*[:\-]?\s*)([A-Z0-9][A-Z0-9\-\/]+)")
     date = pick(r"(?:invoice\s*date|date)\s*[:\-]\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})")
     due = pick(r"(?:due\s*date|payment\s*due)\s*[:\-]\s*(\d{1,4}[\/\-]\d{1,2}[\/\-]\d{1,4})")
-    total_s = pick(r"(?<!sub )(?:grand\s*total|total\s*due|invoice\s*total|\btotal\b)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
-    subtotal_s = pick(r"(?:sub\s*total|subtotal)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
-    tax_s = pick(r"(?:tax|gst|vat)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d,]+(?:\.\d{2})?)")
+    total_s = pick(r"(?<!sub )(?:grand\s*total|total\s*due|invoice\s*total|\btotal\b)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d.,]+)")
+    subtotal_s = pick(r"(?:sub\s*total|subtotal)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d.,]+)")
+    tax_s = pick(r"(?:tax|gst|vat)\s*[:\-]?\s*(?:₹|\$|€)?\s*([\d.,]+)")
     items = []
     for line in lines:
         parts = [p.strip() for p in re.split(r"\s*\|\s*|\t+", line)]
@@ -69,7 +69,7 @@ def parse_invoice(text):
     if ambiguous_locale: flags.append("Ambiguous numeric locale; confirm thousands and decimal separators against the original.")
     if date and re.fullmatch(r"\d{1,2}/\d{1,2}/\d{2,4}", date):
         first, second = [int(part) for part in date.split("/")[:2]]
-        if first <= 12 and second <= 12: flags.append("Ambiguous date format; confirm day/month order against the original.")
+        if first <= 12 and second <= 12 and first != second: flags.append("Ambiguous date format; confirm day/month order against the original.")
     if subtotal is not None and tax is not None and total is not None and abs(subtotal + tax - total) > 0.02:
         flags.append("Subtotal plus tax does not equal the stated total.")
     return {"vendor": vendor, "invoice_number": number, "invoice_date": date, "due_date": due,
